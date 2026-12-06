@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AIバディ</title>
+<style>
+  :root{
+    --blob-1:#7ee8c9; --blob-2:#5ad1ff; --blob-3:#b39dff;
+    --accent:#ff8fb1;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+    touch-action:manipulation; user-select:none;}
+  body{position:relative;width:100%;height:100vh;background:#cfeefb;transition:background 1.2s ease;}
+
+  /* ---------- Backgrounds / themes ---------- */
+  #bg{position:fixed;inset:0;z-index:0;overflow:hidden;transition:opacity 1s;}
+  .theme-default{background:linear-gradient(180deg,#bfe9ff 0%,#e6f7ff 60%,#fff6e6 100%);}
+  .theme-space{background:radial-gradient(ellipse at 50% 30%,#1b2a52 0%,#0a0f24 70%,#05070f 100%);}
+  .theme-beach{background:linear-gradient(180deg,#8fd3ff 0%,#bfe9ff 45%,#ffe9a8 70%,#f7d794 100%);}
+  .theme-night{background:linear-gradient(180deg,#0d1330 0%,#1a2350 60%,#2a2f5e 100%);}
+
+  /* stars / planets / clouds rendered as absolutely positioned divs */
+  .deco{position:absolute;pointer-events:none;}
+  .star{width:4px;height:4px;background:#fff;border-radius:50%;box-shadow:0 0 6px #fff;animation:twinkle 2.5s infinite ease-in-out;}
+  .planet{border-radius:50%;box-shadow:inset -8px -8px 20px rgba(0,0,0,.4);}
+  .cloud{background:rgba(255,255,255,.85);border-radius:50px;filter:blur(1px);animation:drift linear infinite;}
+  .wave{position:absolute;bottom:0;left:0;width:200%;height:120px;background:rgba(255,255,255,.35);border-radius:50% 50% 0 0;animation:drift 12s linear infinite;}
+  @keyframes twinkle{0%,100%{opacity:.3}50%{opacity:1}}
+  @keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+  /* ---------- Blob avatar ---------- */
+  #avatar{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);
+    width:220px;height:220px;z-index:5;cursor:pointer;transition:transform .5s ease;}
+  .blob{position:absolute;inset:0;animation:blobmorph 7s ease-in-out infinite;}
+  .blob .body{position:absolute;inset:0;
+    background:radial-gradient(circle at 35% 30%,var(--blob-1),var(--blob-2) 55%,var(--blob-3));
+    border-radius:46% 54% 58% 42%/52% 46% 54% 48%;
+    box-shadow:0 18px 40px rgba(60,90,140,.35), inset -14px -18px 30px rgba(0,0,0,.12);}
+  @keyframes blobmorph{
+    0%,100%{border-radius:46% 54% 58% 42%/52% 46% 54% 48%;}
+    25%{border-radius:58% 42% 44% 56%/48% 58% 42% 52%;}
+    50%{border-radius:42% 58% 52% 48%/58% 44% 56% 42%;}
+    75%{border-radius:54% 46% 46% 54%/44% 56% 44% 56%;}
+  }
+  .face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .eyes{display:flex;gap:34px;}
+  .eye{width:26px;height:34px;background:#20304a;border-radius:50%;position:relative;animation:blink 5s infinite;transition:all .4s;}
+  .eye::after{content:"";position:absolute;top:6px;left:6px;width:9px;height:9px;background:#fff;border-radius:50%;}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  .mouth{width:46px;height:22px;margin-top:14px;border:4px solid #20304a;border-top:none;
+    border-radius:0 0 40px 40px;background:transparent;transition:all .3s;}
+  .mouth.talk{height:34px;border-radius:50%;border:4px solid #20304a;background:#20304a;}
+  .cheek{position:absolute;top:52%;width:22px;height:14px;background:rgba(255,120,150,.5);border-radius:50%;}
+  .cheek.l{left:24%}.cheek.r{right:24%}
+  #avatar.happy .body{animation:blobmorph 7s ease-in-out infinite, bounce .6s ease;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
+
+  /* Doze-off state */
+  #avatar.dozing .eye{height:4px;border-radius:4px;animation:none;transform:scaleY(1);}
+  #avatar.dozing .eye::after{display:none;}
+  #avatar.dozing .mouth{width:20px;height:8px;border-radius:50%;border:3px solid #20304a;border-top:none;}
+  #avatar.dozing .blob{animation:blobmorph 12s ease-in-out infinite;}
+  #avatar.dozing{transform:translateX(-50%) translateY(8px);}
+  .zzz{position:absolute;top:10%;right:10%;font-size:28px;opacity:0;animation:floatUp 3s ease-in-out infinite;pointer-events:none;}
+  @keyframes floatUp{0%{opacity:0;transform:translateY(0) rotate(0deg)}20%{opacity:1}100%{opacity:0;transform:translateY(-60px) rotate(15deg)}}
+
+  /* Singing state */
+  #avatar.singing .mouth{height:30px;border-radius:50%;border:4px solid #20304a;background:#20304a;animation:singPulse 0.8s infinite;}
+  @keyframes singPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+  .music-note{position:absolute;font-size:24px;pointer-events:none;animation:noteFloat 2.5s ease-out forwards;}
+  @keyframes noteFloat{0%{opacity:1;transform:translateY(0) rotate(0deg)}100%{opacity:0;transform:translateY(-80px) rotate(20deg)}}
+
+  /* speech bubble */
+  #bubble{position:fixed;left:50%;bottom:calc(12% + 235px);transform:translateX(-50%);
+    max-width:78vw;background:#fff;border-radius:24px;padding:14px 20px;z-index:6;
+    box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:20px;line-height:1.4;text-align:center;
+    opacity:0;transition:opacity .3s;pointer-events:none;}
+  #bubble.show{opacity:1;}
+  #bubble::after{content:"";position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
+    border:12px solid transparent;border-top-color:#fff;border-bottom:none;}
+
+  /* ---------- Spawned objects ---------- */
+  #objects{position:fixed;inset:0;z-index:4;pointer-events:none;}
+  .obj{position:absolute;transform:translate(-50%,-50%);font-size:64px;pointer-events:auto;
+    cursor:pointer;animation:pop .5s cubic-bezier(.2,1.4,.4,1);filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));
+    transition:transform .3s, opacity .4s;}
+  .obj:active{transform:translate(-50%,-50%) scale(1.2);}
+  .obj.eaten{animation:eat .6s forwards;}
+  .obj.bounce{animation:objBounce 1s ease infinite;}
+  .obj.spin{animation:objSpin 2s linear infinite;}
+  .obj.float{animation:objFloat 3s ease-in-out infinite;}
+  @keyframes pop{0%{transform:translate(-50%,-50%) scale(0)}100%{transform:translate(-50%,-50%) scale(1)}}
+  @keyframes eat{0%{transform:translate(-50%,-50%) scale(1);opacity:1}
+    100%{transform:translate(-50%,120%) scale(.2);opacity:0}}
+  @keyframes objBounce{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-20px)}}
+  @keyframes objSpin{0%{transform:translate(-50%,-50%) rotate(0deg)}100%{transform:translate(-50%,-50%) rotate(360deg)}}
+  @keyframes objFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-15px)}}
+
+  /* Floating idle emojis */
+  .idle-emoji{position:fixed;font-size:36px;pointer-events:none;z-index:3;
+    animation:idleFloat 4s ease-in-out forwards;opacity:0;}
+  @keyframes idleFloat{0%{opacity:0;transform:translateY(20px) scale(.5)}20%{opacity:1;transform:translateY(0) scale(1)}
+    80%{opacity:1}100%{opacity:0;transform:translateY(-100px) scale(.8)}}
+
+  /* ---------- Controls ---------- */
+  #controls{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:12px;
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));align-items:center;justify-content:center;
+    background:linear-gradient(0deg,rgba(255,255,255,.7),rgba(255,255,255,0));}
+  .btn{border:none;border-radius:28px;padding:16px 22px;font-size:18px;font-weight:600;
+    background:#fff;color:#334;box-shadow:0 4px 14px rgba(0,0,0,.15);cursor:pointer;
+    display:flex;align-items:center;gap:8px;transition:transform .1s;}
+  .btn:active{transform:scale(.94);}
+  #micBtn{background:var(--accent);color:#fff;min-width:120px;justify-content:center;}
+  #micBtn.listening{background:#ff5470;animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,84,112,.5)}50%{box-shadow:0 0 0 16px rgba(255,84,112,0)}}
+  #textInput{flex:1;max-width:260px;border:none;border-radius:24px;padding:14px 18px;font-size:17px;
+    background:rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.12);}
+  #sendBtn{background:#5ad1ff;color:#fff;}
+
+  #status{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;
+    font-size:14px;color:#456;background:rgba(255,255,255,.7);padding:6px 14px;border-radius:16px;
+    opacity:0;transition:opacity .3s;}
+  #status.show{opacity:1;}
+</style>
+</head>
+<body class="theme-default">
+  <div id="bg"></div>
+
+  <div id="avatar" title="タップしてね！">
+    <div class="blob"><div class="body"></div></div>
+    <div class="face">
+      <div class="cheek l"></div><div class="cheek r"></div>
+      <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+      <div class="mouth" id="mouth"></div>
+    </div>
+    <div class="zzz" id="zzz">💤</div>
+  </div>
+
+  <div id="bubble"></div>
+  <div id="objects"></div>
+  <div id="status"></div>
+
+  <div id="controls">
+    <input id="textInput" type="text" placeholder="入力するか、マイクをタップ…" autocomplete="off">
+    <button class="btn" id="sendBtn">送信</button>
+    <button class="btn" id="micBtn">🎤 はなす</button>
+  </div>
+
+<script>
+/* =====================================================================
+   AIバディ フロントエンド — 音声入出力、ブロブアバター、インタラクティブオブジェクト
+   （日本語専用）
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const bg = $('#bg'), bubble = $('#bubble'), objects = $('#objects'),
+      avatar = $('#avatar'), mouth = $('#mouth'), status = $('#status'),
+      micBtn = $('#micBtn'), textInput = $('#textInput'), sendBtn = $('#sendBtn'),
+      zzz = $('#zzz');
+
+/* 言語は日本語に固定 */
+const LANG = 'ja-JP';
+
+let currentTheme = 'default';
+let listening = false;
+let rec = null;
+let recStarted = false;
+let micTimeout = null;
+let isDozing = false;
+let isSinging = false;
+let audioCtx = null;
+let currentAudio = null;
+
+/* ---------- Object emoji map ---------- */
+const OBJ_EMOJI = {
+  banana:'🍌', ball:'⚽', star:'⭐', fish:'🐟', balloon:'🎈',
+  butterfly:'🦋', rocket:'🚀', rainbow:'🌈', sun:'☀️', moon:'🌙'
+};
+const OBJ_NAME = {
+  banana:'banana', ball:'ball', star:'star', fish:'fish', balloon:'balloon',
+  butterfly:'butterfly', rocket:'rocket', rainbow:'rainbow', sun:'sun', moon:'moon'
+};
+
+/* ---------- Object-specific animations ---------- */
+const OBJ_ANIM = {
+  banana:'float', ball:'bounce', star:'spin', fish:'float', balloon:'float',
+  butterfly:'float', rocket:'bounce', rainbow:'float', sun:'spin', moon:'float'
+};
+
+/* ---------- Object-specific avatar reactions ---------- */
+const OBJ_REACTIONS = {
+  banana: { msg: 'やみ！バナナ！🍌', action: 'eat' },
+  ball:   { msg: 'ボールであそぼう！⚽', action: 'bounce' },
+  star:   { msg: 'キラキラの星！⭐', action: 'spin' },
+  fish:   { msg: 'おさかな！ぷかぷか！🐟', action: 'float' },
+  balloon:{ msg: 'ふうせん！ふわふわ！🎈', action: 'float' },
+  butterfly:{ msg: 'きれいな蝶々！🦋', action: 'float' },
+  rocket: { msg: 'ロケット！打ち上げよ！🚀', action: 'bounce' },
+  rainbow:{ msg: 'にじがでた！きれい！🌈', action: 'float' },
+  sun:    { msg: 'おひさま！あたたかい！☀️', action: 'spin' },
+  moon:   { msg: 'おつきさま！おやすみ！🌙', action: 'float' },
+};
+
+/* =====================================================================
+   Backgrounds / themes
+   ===================================================================== */
+function setTheme(theme){
+  currentTheme = theme;
+  document.body.className = 'theme-' + theme;
+  bg.innerHTML = '';
+  if(theme === 'space'){
+    for(let i=0;i<60;i++){
+      const s=document.createElement('div'); s.className='deco star';
+      s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*100+'%';
+      s.style.animationDelay=(Math.random()*2.5)+'s';
+      const sz=2+Math.random()*4; s.style.width=s.style.height=sz+'px';
+      bg.appendChild(s);
+    }
+    addPlanet('20%','25%','90px','#c98b5a');
+    addPlanet('72%','18%','60px','#7fb2e0');
+    addPlanet('60%','60%','40px','#e0c07f');
+  } else if(theme === 'beach'){
+    for(let i=0;i<5;i++){
+      const c=document.createElement('div'); c.className='deco cloud';
+      const w=80+Math.random()*120; c.style.width=w+'px'; c.style.height=w*0.4+'px';
+      c.style.left=(Math.random()*100)+'%'; c.style.top=(5+Math.random()*30)+'%';
+      c.style.animationDuration=(20+Math.random()*20)+'s';
+      bg.appendChild(c);
+    }
+    const w=document.createElement('div'); w.className='wave'; bg.appendChild(w);
+  } else if(theme === 'night'){
+    for(let i=0;i<40;i++){
+      const s=document.createElement('div'); s.className='deco star';
+      s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*70+'%';
+      s.style.animationDelay=(Math.random()*2.5)+'s';
+      bg.appendChild(s);
+    }
+    addPlanet('78%','18%','70px','#f4e6b0');
+  }
+  else {
+    for(let i=0;i<3;i++){
+      const c=document.createElement('div'); c.className='deco cloud';
+      const w=90+Math.random()*80; c.style.width=w+'px'; c.style.height=w*0.4+'px';
+      c.style.left=(10+Math.random()*70)+'%'; c.style.top=(8+Math.random()*25)+'%';
+      c.style.animationDuration=(25+Math.random()*15)+'s';
+      bg.appendChild(c);
+    }
+  }
+}
+function addPlanet(left,top,size,color){
+  const p=document.createElement('div'); p.className='deco planet';
+  p.style.left=left; p.style.top=top; p.style.width=p.style.height=size;
+  p.style.background=`radial-gradient(circle at 35% 30%, ${color}, rgba(0,0,0,.5))`;
+  bg.appendChild(p);
+}
+
+/* =====================================================================
+   Spawned interactive objects
+   ===================================================================== */
+function spawnEmoji(emoji, x, y){
+  const el=document.createElement('div');
+  el.className='obj float';
+  el.textContent = emoji;
+  el.style.left = (x || (30 + Math.random()*40)) + '%';
+  el.style.top  = (y || (25 + Math.random()*30)) + '%';
+  el.addEventListener('click', () => interactEmoji(el, emoji));
+  objects.appendChild(el);
+  setTimeout(()=>{ if(el.parentNode && !el.classList.contains('eaten')) el.remove(); }, 25000);
+}
+
+function interactEmoji(el, emoji){
+  if(el.classList.contains('eaten')) return;
+  avatar.classList.add('happy');
+  showBubble(emoji);
+  playPopSound();
+  el.classList.add('eaten');
+  setTimeout(()=>el.remove(), 650);
+  setTimeout(()=>{ avatar.classList.remove('happy'); }, 1200);
+}
+
+/* ---------- Pop sound effect (Web Audio API, no external files) ---------- */
+/* audioCtx is declared in the top-level state block above */
+function playPopSound(){
+  try{
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    // Short "pop": quick pitch-drop sine blip
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, t);
+    osc.frequency.exponentialRampToValueAtTime(220, t + 0.12);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.16);
+  }catch(e){
+    // Sound effects are best-effort; ignore failures
+  }
+}
+
+/* Legacy: spawn by name (used by idle animations) */
+function spawnObject(name, x, y){
+  const emoji = OBJ_EMOJI[name] || '✨';
+  const anim = OBJ_ANIM[name] || 'float';
+  const el=document.createElement('div');
+  el.className='obj ' + anim;
+  el.textContent = emoji;
+  el.style.left = x + '%';
+  el.style.top  = y + '%';
+  el.addEventListener('click', () => interactEmoji(el, emoji));
+  objects.appendChild(el);
+  setTimeout(()=>{ if(el.parentNode && !el.classList.contains('eaten')) el.remove(); }, 25000);
+}
+
+/* =====================================================================
+   Avatar reactions
+   ===================================================================== */
+function avatarReact(){
+  wakeUp();
+  avatar.classList.add('happy');
+  setTimeout(()=>avatar.classList.remove('happy'), 700);
+}
+function showBubble(text){
+  bubble.textContent = text;
+  bubble.classList.add('show');
+  clearTimeout(showBubble._t);
+  showBubble._t = setTimeout(()=>bubble.classList.remove('show'), 4500);
+}
+
+/* =====================================================================
+   Text-to-Speech (server-side via /api/tts, fallback to speechSynthesis)
+   ===================================================================== */
+async function say(text){
+  if(!text) return;
+  mouth.classList.add('talk');
+
+  // Try server-side TTS first
+  try{
+    const r = await fetch('/api/tts', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, lang: LANG})
+    });
+    if(r.ok){
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      if(currentAudio){ currentAudio.pause(); currentAudio = null; }
+      const audio = new Audio(url);
+      currentAudio = audio;
+      audio.onended = ()=>{
+        mouth.classList.remove('talk');
+        URL.revokeObjectURL(url);
+        currentAudio = null;
+      };
+      audio.onerror = ()=>{
+        mouth.classList.remove('talk');
+        URL.revokeObjectURL(url);
+        // Fallback to speechSynthesis
+        fallbackSpeak(text);
+      };
+      await audio.play();
+      return;
+    }
+  }catch(e){
+    // Network error — fall through to speechSynthesis
+  }
+
+  // Fallback: iPad speechSynthesis
+  fallbackSpeak(text);
+}
+
+function fallbackSpeak(text){
+  if('speechSynthesis' in window){
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LANG;
+    u.rate = 0.95; u.pitch = 1.2;
+    const voices = speechSynthesis.getVoices();
+    const v = voices.find(v=>v.lang && v.lang.startsWith(LANG.split('-')[0]));
+    if(v) u.voice = v;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    u.onend = ()=>mouth.classList.remove('talk');
+    setTimeout(()=>mouth.classList.remove('talk'), 5000);
+  } else {
+    mouth.classList.remove('talk');
+  }
+}
+
+function showStatus(msg){ status.textContent=msg; status.classList.add('show');
+  clearTimeout(showStatus._t); showStatus._t=setTimeout(()=>status.classList.remove('show'),2500); }
+
+/* =====================================================================
+   Chat with backend
+   ===================================================================== */
+async function sendText(text){
+  text = (text||'').trim();
+  if(!text) return;
+  textInput.value='';
+  wakeUp();
+  showStatus('考えてる…');
+  avatarReact();
+  try{
+    const r = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, lang: LANG})
+    });
+    const data = await r.json();
+    showStatus('');
+    // reply
+    if(data.reply){ showBubble(data.reply); say(data.reply); }
+    // spawn the LLM-chosen emoji as an animated object
+    if(data.emoji){ spawnEmoji(data.emoji); }
+  }catch(e){
+    showStatus('接続エラー');
+    showBubble('いま頭につながないみたい。同じWi-Fiにいる？');
+  }
+}
+
+/* =====================================================================
+   Speech-to-Text (handled by the iPad — Web Speech API)
+   ===================================================================== */
+function setupSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ showStatus('このブラウザは音声認識に対応していません'); return; }
+  rec = new SR();
+  rec.continuous = false;
+  rec.interimResults = false;
+  rec.onstart = ()=>{
+    recStarted = true;
+    listening = true;
+    micBtn.classList.add('listening');
+    micBtn.textContent = '🎧 …';
+  };
+  rec.onend = ()=>{
+    recStarted = false;
+    listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎤 はなす';
+    if(micTimeout){ clearTimeout(micTimeout); micTimeout = null; }
+  };
+  rec.onerror = (e)=>{
+    // 'aborted' is non-fatal on iPad/iOS — it fires when stop() is called
+    // before the engine fully starts, or when recognition is interrupted.
+    // Reset state silently instead of surfacing a scary error.
+    recStarted = false;
+    listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎤 はなす';
+    if(micTimeout){ clearTimeout(micTimeout); micTimeout = null; }
+    if(e.error === 'aborted'){
+      // Expected on iOS when we stop early — no user-facing message.
+      return;
+    }
+    if(e.error === 'no-speech'){
+      showStatus('聞き取れなかったよ — マイクをタップしてもう一度ためしてね');
+      return;
+    }
+    showStatus('マイクエラー: ' + e.error);
+  };
+  rec.onresult = (e)=>{
+    const text = e.results[0][0].transcript;
+    showStatus('きいたよ: ' + text);
+    sendText(text);
+  };
+}
+function toggleMic(){
+  if(!rec){ showStatus('音声認識に対応していません'); return; }
+  if(listening){
+    // User tapped to stop early. Only stop if the engine actually started —
+    // calling stop() before onstart fires is what triggers 'aborted' on iPad.
+    if(micTimeout){ clearTimeout(micTimeout); micTimeout = null; }
+    if(recStarted){ rec.stop(); }
+    else { listening = false; micBtn.classList.remove('listening'); micBtn.textContent = '🎤 はなす'; }
+    return;
+  }
+  rec.lang = LANG;
+  try{
+    rec.start();
+    // Auto-stop after 5 seconds, but only if the engine is actually running.
+    micTimeout = setTimeout(()=>{
+      micTimeout = null;
+      if(recStarted){ rec.stop(); }
+    }, 5000);
+  }catch(e){ /* already started */ }
+}
+
+/* =====================================================================
+   Idle behavior — doze off, sing, float emojis
+   ===================================================================== */
+const IDLE_EMOJIS = ['🌟','🎈','🦋','🌈','⭐','🐟','🍌','🎵','💫','🌸','🐱','🐶','🍕','🎁','🌺'];
+const SING_NOTES = ['🎵','🎶','♪','♫','🎵','🎶'];
+
+function wakeUp(){
+  if(isDozing){
+    isDozing = false;
+    avatar.classList.remove('dozing');
+    zzz.style.display = 'none';
+  }
+  if(isSinging){
+    isSinging = false;
+    avatar.classList.remove('singing');
+  }
+}
+
+function dozeOff(){
+  if(listening || isDozing) return;
+  isDozing = true;
+  avatar.classList.add('dozing');
+  zzz.style.display = 'block';
+  // Wake up after 15-25 seconds
+  setTimeout(()=>{
+    if(isDozing && !listening){
+      isDozing = false;
+      avatar.classList.remove('dozing');
+      zzz.style.display = 'none';
+      // Greet the user
+      say(['ひゃい！ねてたところ！','あっ！きてたんだ！','すやすや…あっ、こんにちは！'][Math.floor(Math.random()*3)]);
+    }
+  }, 15000 + Math.random()*10000);
+}
+
+function startSinging(){
+  if(listening || isSinging) return;
+  isSinging = true;
+  avatar.classList.add('singing');
+  mouth.classList.add('talk');
+  // Float music notes
+  let notes = 0;
+  const noteInterval = setInterval(()=>{
+    if(!isSinging || notes >= 8){ clearInterval(noteInterval); return; }
+    const note = document.createElement('div');
+    note.className = 'music-note';
+    note.textContent = SING_NOTES[Math.floor(Math.random()*SING_NOTES.length)];
+    note.style.left = (40 + Math.random()*20) + '%';
+    note.style.bottom = '35%';
+    document.body.appendChild(note);
+    setTimeout(()=>note.remove(), 2500);
+    notes++;
+  }, 400);
+  // Stop singing after ~5 seconds
+  setTimeout(()=>{
+    if(isSinging){
+      isSinging = false;
+      avatar.classList.remove('singing');
+      mouth.classList.remove('talk');
+    }
+  }, 5000);
+}
+
+function floatRandomEmojis(){
+  if(listening) return;
+  const count = 2 + Math.floor(Math.random()*3);
+  for(let i=0;i<count;i++){
+    setTimeout(()=>{
+      const el = document.createElement('div');
+      el.className = 'idle-emoji';
+      el.textContent = IDLE_EMOJIS[Math.floor(Math.random()*IDLE_EMOJIS.length)];
+      el.style.left = (15 + Math.random()*70) + '%';
+      el.style.bottom = (20 + Math.random()*30) + '%';
+      document.body.appendChild(el);
+      setTimeout(()=>el.remove(), 4000);
+    }, i * 600);
+  }
+}
+
+const IDLE_ACTIONS = [
+  ()=>{ avatarReact(); say(['やっほー！','こんにちは！','げんき？','あそぼうよ！','ここにいるよ！'][Math.floor(Math.random()*5)]); },
+  ()=>{ const o=Object.keys(OBJ_EMOJI); const n=o[Math.floor(Math.random()*o.length)];
+        spawnObject(n, 20+Math.random()*60, 25+Math.random()*40); },
+  ()=>{ avatarReact(); },
+  ()=>{ say(['ぼくはあなたのバディ！','ことばを言うと、みせてあげるよ！','「バナナ」って言ってみて！','なにであそぼうか？'][Math.floor(Math.random()*4)]); },
+  ()=>{ dozeOff(); },
+  ()=>{ startSinging(); },
+  ()=>{ floatRandomEmojis(); },
+];
+
+function idleLoop(){
+  const delay = 20000 + Math.random()*20000; // 20-40s
+  setTimeout(()=>{
+    if(!listening && !isDozing && !isSinging){
+      IDLE_ACTIONS[Math.floor(Math.random()*IDLE_ACTIONS.length)]();
+    }
+    idleLoop();
+  }, delay);
+}
+
+/* =====================================================================
+   Wire up
+   ===================================================================== */
+sendBtn.addEventListener('click', ()=>sendText(textInput.value));
+textInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendText(textInput.value); });
+micBtn.addEventListener('click', toggleMic);
+avatar.addEventListener('click', ()=>{
+  wakeUp();
+  avatarReact();
+  say(['やっほー！','ここにいるよ！','はなしかけて！','あそぼうよ！','げんき？'][Math.floor(Math.random()*5)]);
+});
+
+// Wake up on any touch
+document.addEventListener('touchstart', ()=>wakeUp(), {passive:true});
+document.addEventListener('click', ()=>wakeUp());
+
+// preload voices (iOS quirk: voices load async)
+if('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = ()=>speechSynthesis.getVoices();
+  speechSynthesis.getVoices();
+}
+
+setTheme('default');
+setupSpeech();
+idleLoop();
+</script>
+</body>
+</html>
